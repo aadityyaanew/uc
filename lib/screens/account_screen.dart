@@ -3,7 +3,6 @@ import '../constants/app_colors.dart';
 import '../state/app_state.dart';
 import '../widgets/modals.dart';
 import '../widgets/auth_modal.dart';
-import 'admin/admin_screen.dart';
 
 class AccountScreen extends StatelessWidget {
   final AppState state;
@@ -178,14 +177,7 @@ class AccountScreen extends StatelessWidget {
                     title: 'Admin Console WebApp',
                     subtitle: 'Manage Users, Partners, KYC Verification & Live Metrics',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (ctx) => AdminScreen(
-                            onBackToApp: () => Navigator.pop(ctx),
-                          ),
-                        ),
-                      );
+                      Navigator.pushNamed(context, '/admin');
                     },
                   ),
                 ],

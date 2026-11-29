@@ -28,113 +28,33 @@ class _AdminScreenState extends State<AdminScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int _selectedNavIndex = 0;
-  bool _isLoading = true;
-  bool _isAdmin = false;
-  AdminStats _stats = const AdminStats();
-  List<AdminUser> _users = [];
+  bool _isSyncing = false;
+  late AdminStats _stats;
+  late List<AdminUser> _users;
 
   @override
   void initState() {
     super.initState();
+    // Initialize with cached data for instant 0ms render
+    _stats = _adminService.cachedStats;
+    _users = _adminService.cachedUsers;
     _loadData();
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+    setState(() => _isSyncing = true);
     try {
-      final isAdmin = await _adminService.checkIsAdmin();
-      final stats = await _adminService.getAdminStats();
-      final users = await _adminService.listAllUsers();
-
+      final result = await _adminService.fetchDashboardData();
       if (mounted) {
         setState(() {
-          _isAdmin = isAdmin;
-          _stats = stats;
-          _users = users;
-          _isLoading = false;
+          _stats = result.stats;
+          _users = result.users;
+          _isSyncing = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Notice: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleBootstrapAdmin() async {
-    final textController = TextEditingController(text: 'uc_admin_secure_2026');
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.security, color: AppColors.ucPurple),
-            SizedBox(width: 8),
-            Text('Activate Admin Role', style: TextStyle(fontWeight: FontWeight.w700)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter the backend bootstrap secret key to grant your account full Admin custom claims and privileges.',
-              style: TextStyle(fontSize: 13, color: AppColors.ucMediumGrey),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: textController,
-              decoration: InputDecoration(
-                labelText: 'Bootstrap Secret Key',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                filled: true,
-                fillColor: AppColors.ucLightGrey,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ucPurple,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Grant Admin Access'),
-          ),
-        ],
-      ),
-    );
-
-    if (result == true) {
-      setState(() => _isLoading = true);
-      try {
-        final res = await _adminService.bootstrapAdmin(textController.text.trim());
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: AppColors.ucGreen,
-              content: Text(res['message'] ?? 'Admin role activated successfully!'),
-            ),
-          );
-          _loadData();
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: Colors.red, content: Text('Error: $e')),
-          );
-        }
+        setState(() => _isSyncing = false);
       }
     }
   }
@@ -214,7 +134,6 @@ class _AdminScreenState extends State<AdminScreen> {
               child: AdminSidebar(
                 selectedIndex: _selectedNavIndex,
                 onSelectIndex: (idx) => setState(() => _selectedNavIndex = idx),
-                isAdmin: _isAdmin,
                 totalUsers: _users.length,
                 pendingPartners: _stats.pendingPartners,
                 totalBookings: _stats.totalBookings,
@@ -228,7 +147,6 @@ class _AdminScreenState extends State<AdminScreen> {
             AdminSidebar(
               selectedIndex: _selectedNavIndex,
               onSelectIndex: (idx) => setState(() => _selectedNavIndex = idx),
-              isAdmin: _isAdmin,
               totalUsers: _users.length,
               pendingPartners: _stats.pendingPartners,
               totalBookings: _stats.totalBookings,
@@ -240,18 +158,18 @@ class _AdminScreenState extends State<AdminScreen> {
               children: [
                 AdminTopbar(
                   selectedIndex: _selectedNavIndex,
-                  isAdmin: _isAdmin,
                   isDesktop: isDesktop,
                   onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-                  onClaimAdmin: _handleBootstrapAdmin,
                   onRefresh: _loadData,
                 ),
+                if (_isSyncing)
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    backgroundColor: Colors.transparent,
+                    color: AppColors.ucPurple,
+                  ),
                 Expanded(
-                  child: _isLoading
-                      ? const Center(
-                          child: CircularProgressIndicator(color: AppColors.ucPurple),
-                        )
-                      : _buildActiveView(),
+                  child: _buildActiveView(),
                 ),
               ],
             ),
@@ -285,7 +203,7 @@ class _AdminScreenState extends State<AdminScreen> {
       case 4:
         return const AdminCatalogView();
       case 5:
-        return AdminSecurityView(onClaimAdmin: _handleBootstrapAdmin);
+        return const AdminSecurityView();
       default:
         return AdminOverviewView(
           stats: _stats,

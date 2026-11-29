@@ -1,5 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'constants/app_colors.dart';
 import 'state/app_state.dart';
 import 'widgets/app_header.dart';
@@ -9,10 +11,14 @@ import 'screens/home_screen.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/native_products_screen.dart';
 import 'screens/account_screen.dart';
+import 'screens/admin/admin_auth_gate.dart';
 import 'services/firebase_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    usePathUrlStrategy();
+  }
   await FirebaseService.initialize();
   runApp(const UrbanCompanyApp());
 }
@@ -51,6 +57,17 @@ class _UrbanCompanyAppState extends State<UrbanCompanyApp> {
     super.dispose();
   }
 
+  String _resolveInitialRoute() {
+    if (kIsWeb) {
+      final path = Uri.base.path;
+      final fragment = Uri.base.fragment;
+      if (path.contains('admin') || fragment.contains('admin')) {
+        return '/admin';
+      }
+    }
+    return '/';
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -73,10 +90,45 @@ class _UrbanCompanyAppState extends State<UrbanCompanyApp> {
           surfaceTintColor: Colors.transparent,
         ),
       ),
-      home: ListenableBuilder(
-        listenable: _appState,
-        builder: (context, _) => MainWebShell(state: _appState),
-      ),
+      initialRoute: _resolveInitialRoute(),
+      routes: {
+        '/': (context) => ListenableBuilder(
+              listenable: _appState,
+              builder: (context, _) => MainWebShell(state: _appState),
+            ),
+        '/admin': (context) => AdminAuthGate(
+              onExitToApp: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacementNamed('/');
+                }
+              },
+            ),
+      },
+      onGenerateRoute: (settings) {
+        if (settings.name == '/admin' || settings.name?.startsWith('/admin') == true) {
+          return MaterialPageRoute(
+            builder: (context) => AdminAuthGate(
+              onExitToApp: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacementNamed('/');
+                }
+              },
+            ),
+            settings: settings,
+          );
+        }
+        return MaterialPageRoute(
+          builder: (context) => ListenableBuilder(
+            listenable: _appState,
+            builder: (context, _) => MainWebShell(state: _appState),
+          ),
+          settings: settings,
+        );
+      },
     );
   }
 }

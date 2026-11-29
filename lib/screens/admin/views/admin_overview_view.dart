@@ -102,9 +102,9 @@ class AdminOverviewView extends StatelessWidget {
                             onTap: () => onNavigate(3),
                           ),
                           _actionChip(
-                            icon: Icons.security,
-                            label: 'Security & Secret Key',
-                            onTap: () => onNavigate(5),
+                            icon: Icons.miscellaneous_services,
+                            label: 'Service Catalog',
+                            onTap: () => onNavigate(4),
                           ),
                         ],
                       ),

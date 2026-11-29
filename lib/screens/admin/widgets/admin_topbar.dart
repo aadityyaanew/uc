@@ -3,19 +3,15 @@ import '../../../constants/app_colors.dart';
 
 class AdminTopbar extends StatelessWidget {
   final int selectedIndex;
-  final bool isAdmin;
   final bool isDesktop;
   final VoidCallback onOpenDrawer;
-  final VoidCallback onClaimAdmin;
   final VoidCallback onRefresh;
 
   const AdminTopbar({
     super.key,
     required this.selectedIndex,
-    required this.isAdmin,
     required this.isDesktop,
     required this.onOpenDrawer,
-    required this.onClaimAdmin,
     required this.onRefresh,
   });
 
@@ -25,7 +21,7 @@ class AdminTopbar extends StatelessWidget {
     'Service Partners & KYC Verification',
     'Live Bookings Dispatcher',
     'Service Catalog & Pricing',
-    'Security & Node.js Cloud Functions',
+    'System Information & Configuration',
   ];
 
   @override
@@ -65,20 +61,6 @@ class AdminTopbar extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          if (!isAdmin)
-            ElevatedButton.icon(
-              onPressed: onClaimAdmin,
-              icon: const Icon(Icons.key, size: 15),
-              label: const Text('Claim Admin Role'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.ucPurple,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          const SizedBox(width: 12),
           IconButton(
             tooltip: 'Refresh All Data',
             icon: const Icon(Icons.refresh_rounded, color: AppColors.ucDarkGrey),

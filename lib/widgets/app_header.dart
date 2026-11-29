@@ -3,7 +3,6 @@ import '../constants/app_colors.dart';
 import '../state/app_state.dart';
 import 'modals.dart';
 import 'auth_modal.dart';
-import '../screens/admin/admin_screen.dart';
 
 class AppHeader extends StatelessWidget {
   final AppState state;
@@ -142,12 +141,7 @@ class AppHeader extends StatelessWidget {
           icon: Icons.admin_panel_settings_outlined,
           isSelected: false,
           onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (ctx) => AdminScreen(onBackToApp: () => Navigator.pop(ctx)),
-              ),
-            );
+            Navigator.pushNamed(context, '/admin');
           },
         ),
         const SizedBox(width: 16),

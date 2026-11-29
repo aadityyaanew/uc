@@ -103,6 +103,17 @@ class FirebaseService {
         email: email.trim(),
         password: password,
       );
+      if (credential.user != null) {
+        await saveUserProfile(
+          uid: credential.user!.uid,
+          data: {
+            'name': credential.user!.displayName ?? email.split('@')[0],
+            'email': email.trim(),
+            'role': 'customer',
+            'lastSignInAt': FieldValue.serverTimestamp(),
+          },
+        );
+      }
       return credential;
     } on FirebaseAuthException catch (e) {
       debugPrint('FirebaseAuthException during sign in: ${e.code} - ${e.message}');
