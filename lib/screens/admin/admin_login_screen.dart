@@ -49,7 +49,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FA), // Clean bright enterprise canvas
+      backgroundColor: const Color(0xFFF6F8FA),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -59,195 +59,152 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.ucBorder, width: 1.2),
+              border: Border.all(color: AppColors.ucBorder),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.04),
-                  blurRadius: 28,
+                  blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
               ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Clean Brand Icon
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.ucPurpleLight,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFDCEBC3), width: 1.5),
-                  ),
-                  child: const Icon(
-                    Icons.admin_panel_settings_rounded,
-                    color: AppColors.ucPurple,
-                    size: 38,
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Title & Subtitle
-                const Text(
-                  'Urban Company',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.ucBlack,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.ucPurpleLight,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'PORTAL ACCESS • SECURE GATEWAY',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ucPurple,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Enter the authorized admin passkey to access operational metrics, KYC verifications, and user dispatcher controls.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.ucMediumGrey,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 28),
-
-                // Passkey Input Field
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // Top Header Badge
+                Row(
                   children: [
-                    const Text(
-                      'ADMIN PASSKEY',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ucDarkGrey,
-                        letterSpacing: 0.8,
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.ucPurpleLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.admin_panel_settings,
+                        color: AppColors.ucPurple,
+                        size: 28,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _passkeyController,
-                      obscureText: _obscurePasskey,
-                      style: const TextStyle(
-                        color: AppColors.ucBlack,
-                        fontSize: 16,
-                        letterSpacing: 2.0,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      onSubmitted: (_) => _handleLogin(),
-                      decoration: InputDecoration(
-                        hintText: 'Enter 9-digit passkey',
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade400,
-                          letterSpacing: 0.5,
-                          fontSize: 14,
-                          fontWeight: FontWeight.normal,
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF9FAFB),
-                        prefixIcon: const Icon(Icons.key_rounded, color: AppColors.ucPurple, size: 20),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePasskey ? Icons.visibility_off : Icons.visibility,
-                            color: AppColors.ucMediumGrey,
-                            size: 20,
+                    const SizedBox(width: 14),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Urban Console',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                            color: AppColors.ucBlack,
                           ),
-                          onPressed: () => setState(() => _obscurePasskey = !_obscurePasskey),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.ucBorder),
+                        Text(
+                          'Administrative Control Center',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.ucMediumGrey,
+                          ),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.ucBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.ucPurple, width: 1.5),
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
+                const SizedBox(height: 28),
 
-                // Error Message
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: 12),
+                if (_errorMessage != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    margin: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.red.shade200),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.error_outline, color: Colors.red.shade700, size: 16),
-                        const SizedBox(width: 8),
+                        Icon(Icons.error_outline, size: 18, color: Colors.red.shade700),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: TextStyle(color: Colors.red.shade800, fontSize: 12, fontWeight: FontWeight.w600),
+                            style: TextStyle(fontSize: 13, color: Colors.red.shade900),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
 
+                const Text(
+                  'Security Passkey',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ucBlack,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                TextField(
+                  controller: _passkeyController,
+                  obscureText: _obscurePasskey,
+                  autofocus: true,
+                  onSubmitted: (_) => _handleLogin(),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Enter 9-digit passkey',
+                    hintStyle: const TextStyle(letterSpacing: 0, fontSize: 14, color: AppColors.ucMediumGrey),
+                    prefixIcon: const Icon(Icons.key, size: 20, color: AppColors.ucPurple),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePasskey ? Icons.visibility_off : Icons.visibility,
+                        size: 20,
+                        color: AppColors.ucMediumGrey,
+                      ),
+                      onPressed: () {
+                        setState(() => _obscurePasskey = !_obscurePasskey);
+                      },
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.ucBorder),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  ),
+                ),
                 const SizedBox(height: 24),
 
-                // Submit Button
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
+                    onPressed: _handleLogin,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.ucPurple,
                       foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                     ),
-                    onPressed: _handleLogin,
                     child: const Text(
-                      'Authorize & Enter Console',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                      'Unlock Admin Console',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
 
-                const SizedBox(height: 20),
-
-                // Return to App
-                TextButton.icon(
-                  onPressed: widget.onBackToApp,
-                  icon: const Icon(Icons.arrow_back, size: 16, color: AppColors.ucMediumGrey),
-                  label: const Text(
-                    'Return to Customer App',
-                    style: TextStyle(
-                      color: AppColors.ucMediumGrey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                Center(
+                  child: TextButton.icon(
+                    onPressed: widget.onBackToApp,
+                    icon: const Icon(Icons.arrow_back, size: 14),
+                    label: const Text('Back to Urban Company'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.ucMediumGrey,
                     ),
                   ),
                 ),

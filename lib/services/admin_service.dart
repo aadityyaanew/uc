@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/admin_models.dart';
+import '../models/models.dart';
 
 class AdminService {
   static final AdminService _instance = AdminService._internal();
@@ -273,6 +274,68 @@ class AdminService {
     if (idx != -1) {
       _cachedUsers[idx] = _cachedUsers[idx].copyWith(disabled: disabled);
     }
+  }
+
+  /// Stream live services catalog from Firestore
+  Stream<List<ServiceItem>> streamCatalogServices() {
+    return _firestore.collection('services').snapshots().map((snap) {
+      if (snap.docs.isEmpty) {
+        return [];
+      }
+      return snap.docs.map((doc) {
+        final data = doc.data();
+        return ServiceItem(
+          id: doc.id,
+          name: data['name'] ?? '',
+          categoryId: data['categoryId'] ?? 'cleaning',
+          rating: (data['rating'] as num?)?.toDouble() ?? 4.8,
+          reviewsCount: data['reviewsCount'] ?? '1k+ reviews',
+          duration: data['duration'] ?? '45 mins',
+          price: (data['price'] as num?)?.toDouble() ?? 499.0,
+          strikePrice: (data['strikePrice'] as num?)?.toDouble(),
+          discountText: data['discountText'],
+          imageUrl: data['imageUrl'] ?? '',
+          description: data['description'] ?? '',
+        );
+      }).toList();
+    });
+  }
+
+  /// Create or update service in catalog
+  Future<void> saveCatalogService(ServiceItem service) async {
+    await _firestore.collection('services').doc(service.id).set({
+      'name': service.name,
+      'categoryId': service.categoryId,
+      'price': service.price,
+      'strikePrice': service.strikePrice,
+      'discountText': service.discountText,
+      'duration': service.duration,
+      'description': service.description,
+      'imageUrl': service.imageUrl,
+      'rating': service.rating,
+      'reviewsCount': service.reviewsCount,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Delete service from catalog
+  Future<void> deleteCatalogService(String serviceId) async {
+    await _firestore.collection('services').doc(serviceId).delete();
+  }
+
+  /// Assign Partner to Booking
+  Future<void> assignPartnerToBooking({
+    required String bookingId,
+    required String partnerName,
+    required String partnerUid,
+  }) async {
+    await _firestore.collection('bookings').doc(bookingId).update({
+      'professionalName': partnerName,
+      'partnerUid': partnerUid,
+      'status': 'Confirmed',
+      'assignedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// Stream live bookings for Admin monitoring

@@ -199,9 +199,12 @@ class _AdminScreenState extends State<AdminScreen> {
           onGoToUsers: () => setState(() => _selectedNavIndex = 1),
         );
       case 3:
-        return AdminBookingsView(adminService: _adminService);
+        return AdminBookingsView(
+          adminService: _adminService,
+          users: _users,
+        );
       case 4:
-        return const AdminCatalogView();
+        return AdminCatalogView(adminService: _adminService);
       case 5:
         return const AdminSecurityView();
       default:
