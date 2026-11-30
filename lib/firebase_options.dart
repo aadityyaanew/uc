@@ -18,20 +18,20 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyArfEalifZVrt3Rn02K0au_YE9Vw3AC5ks',
-    appId: '1:641389628878:web:cc57e39362e5616ecd2f9f',
-    messagingSenderId: '641389628878',
-    projectId: 'ucapp-68568',
-    authDomain: 'ucapp-68568.firebaseapp.com',
-    storageBucket: 'ucapp-68568.firebasestorage.app',
-    measurementId: 'G-432RN1YBDX',
+    apiKey: 'AIzaSyBBhEEFfgJwk9oiJWg71zQkgOf5XQJPmuU',
+    appId: '1:71023679186:web:7ffabe538a082d4cf47f0b',
+    messagingSenderId: '71023679186',
+    projectId: 'ucapp-23326',
+    authDomain: 'ucapp-23326.firebaseapp.com',
+    storageBucket: 'ucapp-23326.firebasestorage.app',
+    measurementId: 'G-59SXCK923B',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyC-6o7TOV6DZpaGNBv0oOoAwGK9oOlq-8Y',
-    appId: '1:641389628878:android:37cfb24f58a1dc59cd2f9f',
-    messagingSenderId: '641389628878',
-    projectId: 'ucapp-68568',
-    storageBucket: 'ucapp-68568.firebasestorage.app',
+    apiKey: 'AIzaSyBqTaX_zLyKm1glqB7Qz-QZtEeOXkz1zng',
+    appId: '1:71023679186:android:c4bac79747324cecf47f0b',
+    messagingSenderId: '71023679186',
+    projectId: 'ucapp-23326',
+    storageBucket: 'ucapp-23326.firebasestorage.app',
   );
 }

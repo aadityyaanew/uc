@@ -26,7 +26,7 @@ class FirebaseService {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       _initialized = true;
-      debugPrint('Firebase successfully initialized for project ucapp-68568.');
+      debugPrint('Firebase successfully initialized for project ucapp-23326.');
     } catch (e) {
       debugPrint('Firebase initialization notice: $e');
       // If already initialized or mock keys
@@ -55,6 +55,87 @@ class FirebaseService {
       return auth.authStateChanges();
     } catch (_) {
       return const Stream.empty();
+    }
+  }
+
+  /// Send OTP to Phone Number (supports Web via RecaptchaVerifier and Android/iOS natively)
+  Future<void> verifyPhoneNumber({
+    required String phoneNumber,
+    required void Function(PhoneAuthCredential credential) onVerificationCompleted,
+    required void Function(FirebaseAuthException exception) onVerificationFailed,
+    required void Function(String verificationId, int? resendToken) onCodeSent,
+    required void Function(String verificationId) onCodeAutoRetrievalTimeout,
+  }) async {
+    if (!_initialized) throw Exception('Firebase is not initialized.');
+    try {
+      if (kIsWeb) {
+        final confirmationResult = await auth.signInWithPhoneNumber(phoneNumber);
+        _webConfirmationResult = confirmationResult;
+        onCodeSent(confirmationResult.verificationId, null);
+      } else {
+        await auth.verifyPhoneNumber(
+          phoneNumber: phoneNumber,
+          verificationCompleted: onVerificationCompleted,
+          verificationFailed: onVerificationFailed,
+          codeSent: onCodeSent,
+          codeAutoRetrievalTimeout: onCodeAutoRetrievalTimeout,
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      debugPrint('verifyPhoneNumber error: ${e.code} - ${e.message}');
+      onVerificationFailed(e);
+    } catch (e) {
+      debugPrint('verifyPhoneNumber general error: $e');
+      onVerificationFailed(
+        FirebaseAuthException(code: 'unknown', message: e.toString()),
+      );
+    }
+  }
+
+  /// Sign In with Web Confirmation Result
+  ConfirmationResult? _webConfirmationResult;
+  void setWebConfirmationResult(ConfirmationResult result) {
+    _webConfirmationResult = result;
+  }
+
+  /// Sign in with SMS code
+  Future<UserCredential> signInWithOtp({
+    required String verificationId,
+    required String smsCode,
+    String? displayName,
+  }) async {
+    if (!_initialized) throw Exception('Firebase is not initialized.');
+    try {
+      UserCredential credential;
+      if (kIsWeb && _webConfirmationResult != null) {
+        credential = await _webConfirmationResult!.confirm(smsCode.trim());
+      } else {
+        final phoneCredential = PhoneAuthProvider.credential(
+          verificationId: verificationId,
+          smsCode: smsCode.trim(),
+        );
+        credential = await auth.signInWithCredential(phoneCredential);
+      }
+
+      if (credential.user != null) {
+        final existingProfile = await getUserProfile(credential.user!.uid);
+        final name = displayName ?? existingProfile?['name'] ?? 'Urban Customer';
+        await saveUserProfile(
+          uid: credential.user!.uid,
+          data: {
+            'phone': credential.user!.phoneNumber,
+            'name': name,
+            'role': existingProfile?['role'] ?? 'customer',
+            'lastSignInAt': FieldValue.serverTimestamp(),
+            if (existingProfile == null) 'createdAt': FieldValue.serverTimestamp(),
+            if (existingProfile == null) 'walletBalance': 100.0,
+          },
+        );
+      }
+      return credential;
+    } on FirebaseAuthException catch (e) {
+      debugPrint('signInWithOtp error: ${e.code} - ${e.message}');
+      rethrow;
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../constants/app_colors.dart';
 import '../services/firebase_service.dart';
@@ -23,27 +24,44 @@ class AuthModal extends StatefulWidget {
 }
 
 class _AuthModalState extends State<AuthModal> {
-  bool _isSignUp = false;
+  // Steps: 0 = Enter Phone, 1 = Enter OTP
+  int _step = 0;
   bool _isLoading = false;
-  bool _obscurePassword = true;
-
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-
+  String? _verificationId;
   String? _errorMessage;
+
+  final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
+  final _nameController = TextEditingController();
 
   @override
   void dispose() {
+    _phoneController.dispose();
+    _otpController.dispose();
     _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSubmit() async {
-    if (!_formKey.currentState!.validate()) return;
+  String _formatPhoneNumber(String raw) {
+    var clean = raw.replaceAll(RegExp(r'\s+'), '');
+    if (!clean.startsWith('+')) {
+      if (clean.length == 10) {
+        clean = '+91$clean'; // Default to +91 India if 10-digit number
+      } else {
+        clean = '+$clean';
+      }
+    }
+    return clean;
+  }
+
+  Future<void> _handleSendOtp() async {
+    final rawPhone = _phoneController.text.trim();
+    if (rawPhone.isEmpty || rawPhone.length < 10) {
+      setState(() => _errorMessage = 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    final formattedPhone = _formatPhoneNumber(rawPhone);
 
     setState(() {
       _isLoading = true;
@@ -52,296 +70,370 @@ class _AuthModalState extends State<AuthModal> {
 
     try {
       final fb = FirebaseService();
-      if (_isSignUp) {
-        await fb.signUpWithEmail(
-          email: _emailController.text,
-          password: _passwordController.text,
-          displayName: _nameController.text.trim().isNotEmpty
-              ? _nameController.text.trim()
-              : 'Urban Customer',
-        );
-      } else {
-        await fb.signInWithEmail(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
-      }
-
-      final user = fb.currentUser;
-      if (user != null) {
-        widget.state.setCurrentUser(
-          name: user.displayName ?? 'Urban Customer',
-          email: user.email ?? _emailController.text,
-          uid: user.uid,
-        );
-      }
-
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_isSignUp ? 'Account created successfully!' : 'Signed in successfully!'),
-            backgroundColor: AppColors.ucGreen,
-          ),
-        );
-      }
-    } on FirebaseAuthException catch (e) {
-      setState(() {
-        _errorMessage = _getReadableAuthError(e.code);
-      });
+      await fb.verifyPhoneNumber(
+        phoneNumber: formattedPhone,
+        onVerificationCompleted: (PhoneAuthCredential credential) async {
+          // Auto-resolution (on Android devices with SMS retriever)
+          try {
+            final userCred = await fb.auth.signInWithCredential(credential);
+            if (userCred.user != null) {
+              _completeSignIn(userCred.user!);
+            }
+          } catch (e) {
+            debugPrint('Auto verification error: $e');
+          }
+        },
+        onVerificationFailed: (FirebaseAuthException e) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = _getReadableAuthError(e.code, e.message);
+          });
+        },
+        onCodeSent: (String verificationId, int? resendToken) {
+          setState(() {
+            _isLoading = false;
+            _verificationId = verificationId;
+            _step = 1; // Move to OTP entry
+          });
+        },
+        onCodeAutoRetrievalTimeout: (String verificationId) {
+          _verificationId = verificationId;
+        },
+      );
     } catch (e) {
       setState(() {
-        _errorMessage = 'Authentication failed: ${e.toString()}';
+        _isLoading = false;
+        _errorMessage = 'Failed to send OTP: ${e.toString()}';
       });
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
     }
   }
 
-  String _getReadableAuthError(String code) {
+  Future<void> _handleVerifyOtp() async {
+    final otp = _otpController.text.trim();
+    if (otp.length < 6) {
+      setState(() => _errorMessage = 'Please enter the 6-digit OTP sent to your phone.');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final fb = FirebaseService();
+      final displayName = _nameController.text.trim().isNotEmpty
+          ? _nameController.text.trim()
+          : 'Urban Customer';
+
+      final userCred = await fb.signInWithOtp(
+        verificationId: _verificationId ?? '',
+        smsCode: otp,
+        displayName: displayName,
+      );
+
+      if (userCred.user != null) {
+        _completeSignIn(userCred.user!);
+      }
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _getReadableAuthError(e.code, e.message);
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Verification failed: ${e.toString()}';
+      });
+    }
+  }
+
+  void _completeSignIn(User user) {
+    widget.state.setCurrentUser(
+      name: user.displayName ?? _nameController.text.trim().ifEmpty('Urban Customer'),
+      uid: user.uid,
+      phone: user.phoneNumber ?? _phoneController.text,
+      email: user.email ?? '',
+    );
+
+    if (mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Logged in successfully with phone!'),
+          backgroundColor: AppColors.ucGreen,
+        ),
+      );
+    }
+  }
+
+  String _getReadableAuthError(String code, String? message) {
     switch (code) {
-      case 'user-not-found':
-        return 'No account found with this email.';
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Incorrect password or credentials.';
-      case 'email-already-in-use':
-        return 'An account already exists with this email.';
-      case 'weak-password':
-        return 'Password should be at least 6 characters.';
-      case 'invalid-email':
-        return 'Please enter a valid email address.';
+      case 'configuration-not-found':
+        return 'Phone authentication is not enabled in your Firebase Console. Please enable the "Phone" sign-in provider.';
+      case 'invalid-phone-number':
+        return 'The provided phone number is not valid. Include country code (e.g. +91).';
+      case 'quota-exceeded':
+        return 'SMS quota exceeded for this project. Please try again later or add test numbers in Firebase.';
+      case 'invalid-verification-code':
+        return 'The entered OTP is incorrect. Please verify and try again.';
+      case 'session-expired':
+        return 'The OTP has expired. Please tap resend to request a new code.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a few minutes before trying again.';
       default:
-        return 'Authentication error: $code';
+        return message ?? 'Authentication error ($code)';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top close & title
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Image.asset(
-                            'assets/images/logo.png',
-                            height: 24,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) => Image.network(
-                              'https://the-cleaning-bee-1.vercel.app/logo-wordmark.png',
-                              height: 24,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _isSignUp ? 'Create Account' : 'Sign In',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ucBlack,
-                            ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _isSignUp
-                        ? 'Sign up with email and password to book services & manage appointments.'
-                        : 'Enter your credentials to access your bookings and membership.',
-                    style: const TextStyle(fontSize: 12, color: AppColors.ucMediumGrey),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Error Message Banner
-                  if (_errorMessage != null)
+      padding: EdgeInsets.only(
+        top: 24,
+        left: 24,
+        right: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header bar
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
-                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.red.shade200),
+                        color: AppColors.ucPurpleLight,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.error_outline, color: Colors.red, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMessage!,
-                              style: TextStyle(color: Colors.red.shade800, fontSize: 12),
-                            ),
-                          ),
-                        ],
+                      child: const Icon(Icons.phone_iphone, color: AppColors.ucPurple, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      _step == 0 ? 'Sign In / Register' : 'Enter Verification Code',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ucBlack,
                       ),
                     ),
-
-                  // Full Name (Only for Sign Up)
-                  if (_isSignUp) ...[
-                    const Text('Full Name', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. Ankit Sharma',
-                        prefixIcon: const Icon(Icons.person_outline, size: 20),
-                        filled: true,
-                        fillColor: AppColors.ucLightGrey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      validator: (v) {
-                        if (_isSignUp && (v == null || v.trim().isEmpty)) {
-                          return 'Please enter your name';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
                   ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.ucMediumGrey),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _step == 0
+                  ? 'Enter your mobile number to receive an OTP via SMS.'
+                  : 'Enter the 6-digit OTP sent to ${_formatPhoneNumber(_phoneController.text)}',
+              style: const TextStyle(fontSize: 13, color: AppColors.ucMediumGrey),
+            ),
+            const SizedBox(height: 20),
 
-                  // Email
-                  const Text('Email Address', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      hintText: 'name@example.com',
-                      prefixIcon: const Icon(Icons.email_outlined, size: 20),
-                      filled: true,
-                      fillColor: AppColors.ucLightGrey,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (v) {
-                      if (v == null || !v.contains('@') || !v.contains('.')) {
-                        return 'Please enter a valid email address';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Password
-                  const Text('Password', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      hintText: 'Minimum 6 characters',
-                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                          size: 20,
-                        ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                      ),
-                      filled: true,
-                      fillColor: AppColors.ucLightGrey,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.length < 6) {
-                        return 'Password must be at least 6 characters';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Submit Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleSubmit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.ucPurple,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                            )
-                          : Text(
-                              _isSignUp ? 'Create Account' : 'Sign In',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Switch between Sign In and Sign Up
-                  Center(
-                    child: TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _isSignUp = !_isSignUp;
-                          _errorMessage = null;
-                        });
-                      },
+            if (_errorMessage != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.red.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, size: 18, color: Colors.red.shade700),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: Text(
-                        _isSignUp
-                            ? 'Already have an account? Sign In'
-                            : 'Don\'t have an account? Create Account',
-                        style: const TextStyle(
-                          color: AppColors.ucPurple,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
+                        _errorMessage!,
+                        style: TextStyle(fontSize: 12, color: Colors.red.shade900),
                       ),
                     ),
+                  ],
+                ),
+              ),
+
+            // Step 0: Mobile Number (+ optional name)
+            if (_step == 0) ...[
+              const Text(
+                'Full Name (Optional)',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ucBlack),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  hintText: 'e.g. Ankit Sharma',
+                  prefixIcon: const Icon(Icons.person_outline, size: 20, color: AppColors.ucMediumGrey),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.ucBorder),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Mobile Number',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ucBlack),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                autofocus: true,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                ],
+                decoration: InputDecoration(
+                  hintText: '98765 43210',
+                  prefixIcon: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: const BoxDecoration(
+                      border: Border(right: BorderSide(color: AppColors.ucBorder)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '🇮🇳 +91',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ucBlack,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.ucBorder),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleSendOtp,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.ucPurple,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Send OTP',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ] else ...[
+              // Step 1: OTP Input
+              const Text(
+                '6-Digit OTP',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ucBlack),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _otpController,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: const TextStyle(fontSize: 20, letterSpacing: 8, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: '••••••',
+                  hintStyle: const TextStyle(letterSpacing: 8, color: AppColors.ucMediumGrey),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.ucBorder),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton.icon(
+                    onPressed: _isLoading ? null : () => setState(() => _step = 0),
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text('Edit Number'),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.ucBlack),
+                  ),
+                  TextButton(
+                    onPressed: _isLoading ? null : _handleSendOtp,
+                    child: const Text('Resend OTP', style: TextStyle(color: AppColors.ucPurple, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleVerifyOtp,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.ucPurple,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Verify & Continue',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            const Center(
+              child: Text(
+                'By continuing, you agree to our Terms & Privacy Policy.',
+                style: TextStyle(fontSize: 11, color: AppColors.ucMediumGrey),
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+extension StringExtension on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }

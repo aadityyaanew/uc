@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "641389628878",
-    "project_id": "ucapp-68568",
-    "storage_bucket": "ucapp-68568.firebasestorage.app"
+    "project_number": "71023679186",
+    "project_id": "ucapp-23326",
+    "storage_bucket": "ucapp-23326.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:641389628878:android:37cfb24f58a1dc59cd2f9f",
+        "mobilesdk_app_id": "1:71023679186:android:c4bac79747324cecf47f0b",
         "android_client_info": {
           "package_name": "com.example.uc"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyC-6o7TOV6DZpaGNBv0oOoAwGK9oOlq-8Y"
+          "current_key": "AIzaSyBqTaX_zLyKm1glqB7Qz-QZtEeOXkz1zng"
         }
       ],
       "services": {

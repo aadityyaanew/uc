@@ -57,7 +57,9 @@ class AccountScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            state.isAuthenticated ? state.userEmail : 'Sign in to sync your bookings across devices',
+                            state.isAuthenticated
+                                ? (state.userPhone.isNotEmpty ? state.userPhone : state.userEmail)
+                                : 'Sign in to sync your bookings across devices',
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.ucMediumGrey,

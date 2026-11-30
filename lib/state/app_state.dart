@@ -15,18 +15,26 @@ class AppState extends ChangeNotifier {
 
   // User Profile & Authentication State
   String? _userUid;
-  String _userName = 'Ankit';
-  String _userEmail = 'ankit@example.com';
+  String _userName = 'Guest User';
+  String _userEmail = '';
+  String _userPhone = '';
   bool _isAuthenticated = false;
 
   String? get userUid => _userUid;
   String get userName => _userName;
   String get userEmail => _userEmail;
+  String get userPhone => _userPhone;
   bool get isAuthenticated => _isAuthenticated;
 
-  void setCurrentUser({required String name, required String email, required String uid}) {
+  void setCurrentUser({
+    required String name,
+    required String uid,
+    String email = '',
+    String phone = '',
+  }) {
     _userName = name;
     _userEmail = email;
+    _userPhone = phone;
     _userUid = uid;
     _isAuthenticated = true;
     notifyListeners();
@@ -36,6 +44,7 @@ class AppState extends ChangeNotifier {
     _userUid = null;
     _userName = 'Guest User';
     _userEmail = '';
+    _userPhone = '';
     _isAuthenticated = false;
     FirebaseService().signOut();
     notifyListeners();
